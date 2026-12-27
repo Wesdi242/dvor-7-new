@@ -6,8 +6,8 @@ const HTML = `
   <div class="top"><span class="chip" data-h="round"></span><button data-act="pause" aria-label="Пауза">II</button>
     <span class="chip">Роботы <b data-h="alive"></b>/5</span><span class="chip" data-h="cargo"></span></div>
   <div class="cross"><i></i><i></i><i></i><i></i></div>
-  <div class="hp">Здоровье <b data-h="hp"></b><div class="bar"><div data-h="hpbar"></div></div></div>
-  <div class="ammo" data-h="ammo"></div>
+  <div class="hp" data-h="hpbox"><span class="ic">✚</span><b data-h="hp"></b><div class="bar"><i data-h="hplag"></i><div data-h="hpbar"></div></div></div>
+  <div class="ammo" data-h="ammobox"><b data-h="ammo"></b><span>/ 24</span><div class="pips" data-h="pips"></div><small data-h="astate"></small></div>
   <div class="touch"><div class="stick"><i></i></div>
     <button data-act="fire" class="fire">Огонь</button><button data-act="reload" class="reload">Заряд</button>
     <button data-act="jump" class="jump">Прыжок</button><button data-act="crouch" class="crouch">Сесть</button></div>
@@ -69,7 +69,8 @@ export class MenuController {
   put(key, value) { // пишем в DOM только при изменении
     if (this.cache[key] === value) return;
     this.cache[key] = value;
-    if (key === 'hpbar') this.h.hpbar.style.transform = `scaleX(${value})`;
+    if (key === 'hpbar') { this.h.hpbar.style.transform = this.h.hplag.style.transform = `scaleX(${value})`; this.h.hpbox.classList.toggle('low', value <= .3); }
+    else if (key === 'mag') { this.h.pips.style.clipPath = `inset(0 ${100 - value * 100}% 0 0)`; this.h.ammobox.classList.toggle('low', value <= .25); }
     else if (key === 'spread') this.cross.style.setProperty('--gap', value + 'px');
     else this.h[key].textContent = value;
   }
