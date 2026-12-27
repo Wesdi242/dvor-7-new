@@ -60,9 +60,12 @@ export class InputManager {
       if (e.button === 0) { if (document.pointerLockElement) this.mouseFire = true; else this.lock(); }
       if (!this.settings.isTouch) return;
     }
-    if (e.clientX < this.width / 2 && this.stick.id === null) {
-      Object.assign(this.stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-      this.stickEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    const d = this.settings.data, v = d.layout?.stick || { x: .15, y: .7, s: 1, o: .8 }, fixed = d.stickMode === 'static';
+    const mine = (d.stickSide === 'right') === (e.clientX >= this.width / 2) && (!fixed || Math.hypot(e.clientX - v.x * innerWidth, e.clientY - v.y * innerHeight) < 90 * v.s);
+    if (mine && this.stick.id === null) {
+      const x0 = fixed ? v.x * innerWidth : e.clientX, y0 = fixed ? v.y * innerHeight : e.clientY;
+      Object.assign(this.stick, { id: e.pointerId, x0, y0, x: 0, y: 0, k: v.s });
+      this.stickEl.style.transform = `translate(${x0}px, ${y0}px) scale(${v.s})`; this.stickEl.style.opacity = v.o;
       this.stickEl.classList.add('on');
     } else if (this.look.id === null) {
       this.look.id = e.pointerId; this.look.x = e.clientX; this.look.y = e.clientY;
@@ -84,9 +87,9 @@ export class InputManager {
     }
     const s = this.stick;
     if (e.pointerId === s.id) {
-      let x = (e.clientX - s.x0) / RADIUS, y = (e.clientY - s.y0) / RADIUS;
+      const R = RADIUS * (s.k || 1); let x = (e.clientX - s.x0) / R, y = (e.clientY - s.y0) / R;
       const l = Math.hypot(x, y);
-      if (l > 1) { x /= l; y /= l; }
+      if (l > 1) { x /= l; y /= l; if (this.settings.data.stickMode === 'free') { s.x0 = e.clientX - x * R; s.y0 = e.clientY - y * R; this.stickEl.style.transform = `translate(${s.x0}px, ${s.y0}px) scale(${s.k || 1})`; } }
       s.x = x; s.y = y;
       this.knob.style.transform = `translate(${x * RADIUS}px, ${y * RADIUS}px)`;
     } else if (e.pointerId === this.look.id) this.drag(this.look, e);
@@ -104,7 +107,8 @@ export class InputManager {
   }
   resetStick() {
     Object.assign(this.stick, { id: null, x: 0, y: 0 });
-    this.knob.style.transform = ''; this.stickEl.classList.remove('on');
+    this.knob.style.transform = '';
+    if (this.settings.data.stickMode !== 'static') { this.stickEl.classList.remove('on'); this.stickEl.style.opacity = ''; }
   }
   releaseAll() {
     this.resetStick(); this.keys.clear();
@@ -120,7 +124,7 @@ export class InputManager {
     if (len > DEAD) { const m = (len - DEAD) / (1 - DEAD) / len; x += st.x * m; y -= st.y * m; }
     const n = Math.max(1, Math.hypot(x, y));
     s.moveX = x / n; s.moveY = y / n;
-    const part = this.settings.isTouch ? 0.6 : 1; // сглаживание без потери движения
+    const part = this.settings.isTouch ? 1 - .8 * (this.settings.data.smooth ?? .5) : 1; // сглаживание без потери движения
     s.lookDeltaX = this.look.dx * part; s.lookDeltaY = this.look.dy * part * (this.settings.data.invertY ? -1 : 1);
     this.look.dx *= 1 - part; this.look.dy *= 1 - part;
     for (const name of HELD) s[name] = false;

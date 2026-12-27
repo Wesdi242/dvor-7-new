@@ -370,6 +370,8 @@ setup.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;opt[
 setup.addEventListener('click',e=>{if(e.target.id==='mBack')setup.style.display='none';
 if(e.target.id==='mStart'){custom=opt.map&&maps()[opt.map]||null;me=them=wave=0;matchOver=false;setup.style.display='none';playRound()}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-s="main"] [data-go="play"]')){e.stopPropagation();e.preventDefault();openSetup()}},true);
+window.gameSettings=settings;window.getMatch=()=>opt;window.setMatch=o=>{Object.assign(opt,o);try{localStorage.setItem('dvor7-match',JSON.stringify(opt))}catch(e){}};
+window.quickStart=()=>{custom=opt.map&&maps()[opt.map]||null;me=them=wave=0;matchOver=false;playRound()};
 window.playMap=d=>{custom=d;me=them=wave=0;matchOver=false;playRound()};
 const ui=new MenuController(settings,{play:playRound,resume,main:menu,click:()=>{initAudio();tone(700,500,.05,.15)}});
 const input=new InputManager(rc,ui.root,settings);input.onLost=pause;
