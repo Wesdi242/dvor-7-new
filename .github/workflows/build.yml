@@ -1,6 +1,20 @@
 name: Сборка APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm install
+      - run: cp node_modules/three/build/three.min.js www/
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: www }
+      - uses: actions/deploy-pages@v4
   apk:
     runs-on: ubuntu-latest
     steps:
