@@ -174,7 +174,7 @@ return{t:d.t,p:d.p,json:spawn?null:o.toJSON(),boxes}})}
 const p=document.createElement('div');p.className='box side';p.hidden=true;p.style.cssText='left:6px;width:min(280px,80vw);z-index:3';document.body.append(p);
 const all=()=>{try{return JSON.parse(localStorage.getItem('dvor7-maps'))||{}}catch(e){return{}}};
 let note='';
-function draw(){const m=all();p.innerHTML=`<h4>Название карты</h4><input id="mname" maxlength="24" style="width:100%" value="Моя карта ${Object.keys(m).length+1}"><button data-x="save">💾 Сохранить</button><h4>${note||'Мои карты'}</h4>`;
+function draw(){const m=all();p.innerHTML=`<h4>Название карты</h4><input id="mname" maxlength="24" style="width:100%" value="${current||'Моя карта '+(Object.keys(m).length+1)}"><button data-x="save">💾 Сохранить</button><h4>${note||'Мои карты'}</h4>`;
 Object.keys(m).forEach(n=>{const r=document.createElement('div');r.className='row';r.innerHTML='<button data-x="load"></button><button data-x="rm">✕</button>';r.firstChild.textContent=n;r.dataset.n=n;p.append(r)})}
 btn.onclick=()=>{p.hidden=!p.hidden;note='';if(!p.hidden){document.getElementById('list').hidden=true;draw()}};
 p.addEventListener('click',e=>{const x=e.target.dataset.x;if(!x)return;e.stopPropagation();const m=all(),n=e.target.parentNode.dataset.n;
@@ -186,5 +186,33 @@ try{localStorage.setItem('dvor7-maps',JSON.stringify(m));note=x==='save'?'Сох
 <script>if(window.parent!==window){const p=document.getElementById('play');p.hidden=false;p.onclick=()=>{save();
 const items=packed();parent.postMessage({ws:'play',items},'*')}}</script>
 <script>if(window.parent!==window){const b=document.getElementById('exit');b.hidden=false;b.onclick=()=>parent.postMessage('ws-exit','*')}</script>
+<script>
+var current='';
+function yard(){ // стартовая карта «Двор» из блоков редактора
+const G=[...Array(32)].map(()=>Array(32).fill('#'));
+[[12,27,20,30],[15,3,17,27],[2,27,12,29],[2,7,4,29],[2,2,11,10],[20,28,28,29],[27,18,29,29],[22,16,29,19],[22,8,24,19],[21,2,29,10],[11,3,21,5],[5,16,14,17],[18,12,21,13],[5,20,11,21],[11,20,12,26],[18,22,21,23],[20,22,21,27],[5,12,9,13],[9,12,10,13],[26,11,27,15],[12,12,20,17]]
+.forEach(([a,b,c,d])=>{for(let z=b;z<=d;z++)for(let x=a;x<=c;x++)G[z][x]='.'});
+const at=i=>(i+.5)*3-48,out=[],item=(t,p,s,c)=>out.push({t,p,s,r:[0,0,0],c,a:true});
+const edge=(x,z)=>G[z][x]==='#'&&[-1,0,1].some(j=>[-1,0,1].some(i=>G[z+j]&&G[z+j][x+i]==='.'));
+for(let z=0;z<32;z++)for(let x=0;x<32;x++){if(!edge(x,z))continue;let n=1;while(n<4&&x+n<32&&edge(x+n,z))n++;
+const k=((x>>2)+(z>>2))%4,h=[5,6,7,5][k];item('wall',[at(x)+(n-1)*1.5,h/2,at(z)],[n*3,h,3],['#d9a066','#e3c48f','#c9775a','#d8b4a0'][k]);x+=n-1}
+[[5,5],[8,7],[9,4],[24,5],[27,8],[23,4],[17,19],[2,20],[29,24],[13,3],[3,4],[10,8],[26,7],[22,3],[14,28],[19,29],[12,4],[19,4],[23,17],[6,16]]
+.forEach(([x,z])=>item('crate',[at(x),.75,at(z)],[1.5,1.5,1.5],'#b07a3c'));
+item('player',[at(16),.15,at(29)],[2,.3,2],'#2f8cff');item('robot',[at(6),.15,at(6)],[2,.3,2],'#e2382c');
+return JSON.stringify(out)}
+{const m=document.createElement('div');m.id='start';m.style.cssText='position:fixed;inset:0;z-index:20;background:#141a20f7;overflow:auto;touch-action:pan-y;padding:16px';document.body.append(m);
+let saved={};try{saved=JSON.parse(localStorage.getItem('dvor7-maps'))||{}}catch(e){}
+const col=document.createElement('div');col.style.cssText='max-width:420px;margin:auto;display:grid;gap:8px';m.append(col);
+const head=t=>{const h=document.createElement('h4');h.textContent=t;col.append(h)};
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=e=>{e.stopPropagation();f()};col.append(b)};
+const openMap=(json,name,far)=>{if(json!==null){remember();load(json);save()}current=name;target.set(0,1,0);dist=far;m.remove()};
+head('Какую карту редактировать?');
+btn('▶ Продолжить прошлую постройку',()=>openMap(null,'',30));
+btn('🏘 Стартовая карта «Двор»',()=>openMap(yard(),'Мой двор',95));
+btn('➕ Новая пустая',()=>openMap('[]','',24));
+head(Object.keys(saved).length?'Сохранённые карты':'Сохранённых карт пока нет');
+Object.keys(saved).forEach(n=>btn('🗺 '+n,()=>openMap(saved[n].src,n,70)));
+if(window.parent!==window)btn('✕ Выход',()=>parent.postMessage('ws-exit','*'))}
+</script>
 </body>
 </html>
