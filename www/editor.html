@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Стройка-7: редактор карт</title>
+<meta name="claude:search" content="3D-редактор карты в браузере. Можно ставить блоки, стены и дома, двигать, растягивать и вращать их, закреплять и расставлять точки появления игрока и роботов. Управление пальцем или мышью.">
+<style>
+:root{color-scheme:light dark;--bg:#1d232ae8;--fg:#fff;--on:#2f8cff;--line:#ffffff30}
+html,body{margin:0;height:100%;overflow:hidden;font:600 14px system-ui,sans-serif;color:var(--fg);background:#8ec3ea;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+button,input{font:inherit;color:var(--fg);background:#ffffff14;border:1px solid var(--line);border-radius:8px;min-height:44px}
+button{padding:0 10px}button.on{background:var(--on)}
+.box{position:fixed;background:var(--bg);border-radius:12px;padding:6px}
+[hidden]{display:none!important}
+#bar{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;display:flex;gap:5px;overflow-x:auto;touch-action:pan-x}
+#bar button{flex:none;touch-action:pan-x}
+.side{top:calc(68px + env(safe-area-inset-top));bottom:calc(6px + env(safe-area-inset-bottom));width:min(190px,44vw);overflow-y:auto;touch-action:pan-y}
+#list{left:6px}#props{right:6px}
+.side button{width:100%;margin:2px 0;text-align:left;touch-action:pan-y}
+h4{margin:8px 4px 2px;opacity:.7;font-size:12px}
+.row{display:flex;align-items:center;gap:3px;margin:3px 0}
+.row span{width:14px}.row input{width:100%;min-width:0;text-align:center}
+.side .row button{width:36px;flex:none;text-align:center;padding:0}
+input[type=color]{width:100%;padding:2px}
+</style>
+</head>
+<body>
+<div class="box" id="bar">
+<button id="play" hidden class="on">▶ Играть</button>
+<button id="exit" hidden>✕ Выход</button>
+<button data-a="list">☰ Объекты</button>
+<button data-m="move" class="on">✥ Двигать</button>
+<button data-m="scale">⤢ Размер</button>
+<button data-m="rot">⟳ Вращать</button>
+<button data-a="copy">⧉ Копия</button>
+<button data-a="del">🗑 Удалить</button>
+<button data-a="undo">↶ Отмена</button>
+<button data-a="props">⚙ Свойства</button>
+</div>
+<div class="box side" id="list"></div>
+<div class="box side" id="props" hidden></div>
+<script src="three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script>
+const $=q=>document.querySelector(q),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),KEY='stroika7';
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x8ec3ea);
+const C=new THREE.PerspectiveCamera(60,1,.1,600);
+const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(6,12,8);S.add(sun,new THREE.HemisphereLight(0xffffff,0x556644,.75));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshLambertMaterial({color:0x5c9e42}));
+ground.rotation.x=-Math.PI/2;S.add(ground);
+const grid=new THREE.GridHelper(200,100,0x3f7a2c,0x4b8a36);grid.position.y=.01;S.add(grid);
+
+// каждый объект собирается в кубе 1×1×1, потом растягивается до нужного размера
+function part(g,w,h,d,x,y,z,col,op){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col||0xffffff,transparent:!!op,opacity:op||1}));m.position.set(x,y,z);m.userData.tint=!col;g.add(m)}
+const full=g=>part(g,1,1,1,0,0,0);
+const bricks=g=>{for(let r=0;r<6;r++)for(let i=0;i<4;i++)part(g,.24,.155,1,-.375+i*.25,-.42+r*.168,0);part(g,.98,.98,.9,0,0,0,0xd9d2c3)};
+const planks=g=>{for(let i=0;i<5;i++)part(g,.19,1,1,-.4+i*.2,0,0);part(g,.98,.96,.9,0,0,0,0x3d2a18)};
+const winWall=g=>{part(g,1,.3,1,0,-.35,0);part(g,1,.25,1,0,.375,0);part(g,.28,.45,1,-.36,.025,0);part(g,.28,.45,1,.36,.025,0);part(g,.44,.45,.2,0,.025,0,0x9fdcff,.5);part(g,.03,.45,.4,0,.025,0,0xf4f0e6)};
+const doorWall=g=>{part(g,.32,1,1,-.34,0,0);part(g,.32,1,1,.34,0,0);part(g,.36,.27,1,0,.365,0);part(g,.34,.73,.5,0,-.135,0,0x6b4224);part(g,.04,.04,.8,.1,-.15,0,0xffc400)};
+const house=g=>{for(let s=0;s<4;s++){const w=new THREE.Group();w.rotation.y=s*Math.PI/2;g.add(w);
+const q=new THREE.Group();q.position.set(0,-.12,.47);q.scale.set(1,.76,.06);w.add(q);(s?winWall:doorWall)(q)}
+for(let i=0;i<4;i++)part(g,1.08-i*.26,.07,1.08,0,.29+i*.07,0,0x9c4a32)};
+const spawn=col=>g=>{part(g,1,1,1,0,0,0,col);part(g,.2,.4,.6,0,.55,.05,0xffffff);part(g,.45,.4,.18,0,.55,-.32,0xffffff)};
+const T={
+cube:['Блоки','Куб',[2,2,2],'#b8bec6',full],slab:['Блоки','Плита',[4,.5,4],'#8d929a',full],pillar:['Блоки','Колонна',[1,4,1],'#d8d2c4',full],crate:['Блоки','Коробка',[1.5,1.5,1.5],'#b07a3c',planks],
+brick:['Строительные','Кирпич',[4,3,.5],'#b5573c',bricks],wood:['Строительные','Доски',[4,.5,4],'#a4713f',planks],glass:['Строительные','Стекло',[2,2,.2],'#9fdcff',g=>part(g,1,1,1,0,0,0,0x9fdcff,.45)],
+wall:['Здания и стены','Стена',[4,3,.5],'#d9b98a',full],win:['Здания и стены','Стена с окном',[4,3,.5],'#d9b98a',winWall],door:['Здания и стены','Стена с дверью',[4,3,.5],'#d9b98a',doorWall],house:['Здания и стены','Дом',[8,5,8],'#e0c08e',house],
+player:['Для игры','PlayerSpawn',[2,.3,2],'#2f8cff',spawn(0x2f8cff)],robot:['Для игры','RobotSpawn',[2,.3,2],'#e2382c',spawn(0xe2382c)]};
+
+let objs=[],sel=null,mode='move',history=[];
+function sync(o){const d=o.userData.d;o.position.set(...d.p);o.scale.set(...d.s);o.rotation.set(...d.r.map(THREE.MathUtils.degToRad));
+o.traverse(m=>{if(m.userData.tint)m.material.color.set(d.c)});o.updateMatrixWorld(true)}
+function add(d){const o=new THREE.Group();o.userData.d=d;T[d.t][4](o);S.add(o);objs.push(o);sync(o);return o}
+const state=()=>JSON.stringify(objs.map(o=>o.userData.d));
+const save=()=>{try{localStorage.setItem(KEY,state())}catch(e){}};
+function load(json){objs.forEach(o=>S.remove(o));objs=[];sel=null;try{JSON.parse(json||'[]').forEach(add)}catch(e){}panel()}
+const remember=()=>{history.push(state());if(history.length>40)history.shift()};
+const box=o=>new THREE.Box3().setFromObject(o);
+function support(o){const a=box(o);let y=0;for(const q of objs){if(q===o)continue;const b=box(q);
+if(a.min.x<b.max.x-.05&&a.max.x>b.min.x+.05&&a.min.z<b.max.z-.05&&a.max.z>b.min.z+.05&&b.max.y<=a.min.y+.05)y=Math.max(y,b.max.y)}return y}
+
+const target=V(0,1,0);let yaw=.6,pitch=.7,dist=24;
+function camera(){C.position.set(target.x+dist*Math.cos(pitch)*Math.sin(yaw),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(pitch)*Math.cos(yaw));C.lookAt(target);C.updateMatrixWorld()}
+
+const giz=new THREE.Group();S.add(giz);
+const AX=[V(1,0,0),V(0,1,0),V(0,0,1)];
+function gizmo(){giz.clear();if(!sel)return;
+[0xff4040,0x40d040,0x3080ff].forEach((col,i)=>{const mat=new THREE.MeshBasicMaterial({color:col,depthTest:false});
+const put=(geo,pos)=>{const m=new THREE.Mesh(geo,mat);m.position.copy(AX[i]).multiplyScalar(pos);m.quaternion.setFromUnitVectors(V(0,1,0),AX[i]);m.renderOrder=9;m.userData.axis=i;giz.add(m);return m};
+if(mode==='rot'){const m=put(new THREE.TorusGeometry(1.5,.09,8,40),0);m.quaternion.setFromUnitVectors(V(0,0,1),AX[i])}
+else{put(new THREE.CylinderGeometry(.06,.06,1.6,8),.8);put(mode==='move'?new THREE.ConeGeometry(.28,.6,12):new THREE.BoxGeometry(.45,.45,.45),1.85)}})}
+
+function panel(){gizmo();const p=$('#props');if(!sel){p.innerHTML='<h4>Нажми на блок, чтобы изменить его</h4>';return}
+const d=sel.userData.d,rows=(n,k)=>`<h4>${n}</h4>`+'XYZ'.split('').map((a,i)=>`<div class="row"><span>${a}</span><button data-n="${k}${i}-1">−</button><input type="number" data-k="${k}${i}" value="${+d[k][i].toFixed(2)}"><button data-n="${k}${i}1">+</button></div>`).join('');
+p.innerHTML=`<button data-a="weld" class="${d.a?'on':''}">${d.a?'📌 Припаян':'🔓 Отпаян (падает)'}</button><h4>${T[d.t][1]}: цвет</h4><input type="color" data-k="c" value="${d.c}">`+rows('Позиция','p')+rows('Размер','s')+rows('Поворот','r')}
+function setVal(k,v){const d=sel.userData.d;if(k==='c')d.c=v;else{const key=k[0],i=+k[1];if(!isFinite(v))return;d[key][i]=key==='s'?Math.max(.2,v):v}sync(sel);save()}
+function place(type){remember();if(type==='player')objs.filter(o=>o.userData.d.t==='player').forEach(o=>{S.remove(o);objs.splice(objs.indexOf(o),1)});
+const t=T[type],x=Math.round(target.x),z=Math.round(target.z),o=add({t:type,p:[x,200,z],s:[...t[2]],r:[0,0,0],c:t[3],a:true});
+o.userData.d.p[1]=support(o)+t[2][1]/2;sync(o);sel=o;panel();save();if(innerWidth<700)$('#list').hidden=true}
+let group='';for(const k in T){if(T[k][0]!==group){group=T[k][0];$('#list').insertAdjacentHTML('beforeend',`<h4>${group}</h4>`)}$('#list').insertAdjacentHTML('beforeend',`<button data-t="${k}">${T[k][1]}</button>`)}
+
+function act(a){
+if(a==='list'){$('#list').hidden=!$('#list').hidden;if(innerWidth<700)$('#props').hidden=true}
+if(a==='props'){$('#props').hidden=!$('#props').hidden;if(innerWidth<700)$('#list').hidden=true}
+if(a==='undo'&&history.length){load(history.pop());save()}
+if(!sel)return;
+if(a==='del'){remember();S.remove(sel);objs.splice(objs.indexOf(sel),1);sel=null}
+if(a==='copy'){remember();const d=JSON.parse(JSON.stringify(sel.userData.d));if(d.t==='player')return;d.p[0]+=d.s[0];sel=add(d)}
+if(a==='weld'){remember();sel.userData.d.a=!sel.userData.d.a;sel.userData.v=0}
+panel();save()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{t,a,m,n}=b.dataset;
+if(t)place(t);if(a)act(a);
+if(m){mode=m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));gizmo()}
+if(n&&sel){remember();const k=n.slice(0,2),step=k[0]==='r'?15:.5;setVal(k,sel.userData.d[k[0]][+k[1]]+step*+n.slice(2));panel()}});
+$('#props').addEventListener('change',e=>{if(sel&&e.target.dataset.k){remember();setVal(e.target.dataset.k,e.target.type==='color'?e.target.value:+e.target.value);panel()}});
+
+const cv=R.domElement,ray=new THREE.Raycaster(),ptr=new Map();let drag=null,pinch=null;
+const aim=(x,y)=>{ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},C)};
+const screen=v=>{const q=v.clone().project(C);return[(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]};
+const groundAt=(x,y,h)=>{aim(x,y);return ray.ray.intersectPlane(new THREE.Plane(V(0,1,0),-h),V())};
+function pick(x,y){aim(x,y);const h=ray.intersectObjects(objs,true)[0];if(!h)return null;let o=h.object;while(!o.userData.d)o=o.parent;return o}
+const snap=v=>Math.round(v*4)/4;
+function pan(dx,dy){const k=dist*.0016,c=Math.cos(yaw),s=Math.sin(yaw);target.x-=(c*dx+s*dy)*k;target.z-=(-s*dx+c*dy)*k}
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
+if(ptr.size>1){drag=null;pinch=null;return}
+const x=e.clientX,y=e.clientY;aim(x,y);const g=ray.intersectObjects(giz.children)[0];
+drag={x,y,x0:x,y0:y,type:e.button===2?'pan':'orbit',moved:0};
+if(sel){const d=sel.userData.d,start={p:[...d.p],s:[...d.s],r:[...d.r]};
+if(g){const i=g.object.userData.axis;Object.assign(drag,{type:'giz',i,start})}
+else if(e.button!==2&&mode==='move'&&pick(x,y)===sel){const h=groundAt(x,y,d.p[1]);if(h)Object.assign(drag,{type:'block',start,off:[d.p[0]-h.x,d.p[2]-h.z]})}}};
+cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
+if(ptr.size>1){const[a,b]=[...ptr.values()],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],l=Math.hypot(a[0]-b[0],a[1]-b[1]);
+if(pinch){dist=Math.max(4,Math.min(150,dist*pinch.l/l));pan(m[0]-pinch.m[0],m[1]-pinch.m[1])}pinch={m,l};return}
+if(!drag)return;const x=e.clientX,y=e.clientY,dx=x-drag.x,dy=y-drag.y;drag.x=x;drag.y=y;drag.moved+=Math.abs(dx)+Math.abs(dy);if(drag.moved<8)return;
+if(drag.type==='orbit'){yaw-=dx*.007;pitch=Math.max(.08,Math.min(1.5,pitch+dy*.007))}
+else if(drag.type==='pan')pan(dx,dy);
+else{if(!drag.saved){remember();drag.saved=true}const d=sel.userData.d,{i,start}=drag;
+if(drag.type==='block'){const h=groundAt(x,y,start.p[1]);if(h){d.p[0]=snap(h.x+drag.off[0]);d.p[2]=snap(h.z+drag.off[1])}}
+else if(mode==='rot')d.r[i]=Math.round((start.r[i]+(x-drag.x0)*.8)/15)*15;
+else{const axis=AX[i].clone();if(mode==='scale')axis.applyQuaternion(sel.quaternion);
+const a=screen(giz.position),b=screen(giz.position.clone().add(axis)),vx=b[0]-a[0],vy=b[1]-a[1],n=snap(((x-drag.x0)*vx+(y-drag.y0)*vy)/(vx*vx+vy*vy||1));
+if(mode==='move')d.p[i]=start.p[i]+n;else{d.s[i]=Math.max(.25,start.s[i]+n);const half=(d.s[i]-start.s[i])/2;d.p=start.p.map((v,k)=>v+axis.getComponent(k)*half)}}
+sync(sel)}};
+function up(e){if(!ptr.delete(e.pointerId))return;
+if(drag){if(drag.moved<8&&e.type==='pointerup'&&drag.type!=='giz'){sel=pick(e.clientX,e.clientY);panel()}else if(drag.saved){panel();save()}}
+drag=null;pinch=null}
+cv.onpointerup=cv.onpointercancel=up;
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(4,Math.min(150,dist*(e.deltaY>0?1.12:.89)))},{passive:false});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.code;
+if((e.ctrlKey||e.metaKey)&&k==='KeyZ')return act('undo');if(k==='Delete'||k==='Backspace')return act('del');
+const m={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[2,-1],ArrowDown:[2,1],PageUp:[1,1],PageDown:[1,-1]}[k];if(!m)return;e.preventDefault();
+if(sel){remember();setVal('p'+m[0],sel.userData.d.p[m[0]]+.5*m[1]);panel()}else if(m[0]===1)target.y=Math.max(0,target.y+m[1]);else pan(m[0]?0:-m[1]*40,m[0]?-m[1]*40:0)});
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+try{load(localStorage.getItem(KEY))}catch(e){panel()}
+if(innerWidth<700)$('#list').hidden=true;else $('#props').hidden=false;
+let last=0,dirty=false;
+(function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
+for(const o of objs){const d=o.userData.d;if(d.a||(drag&&o===sel))continue;
+const gap=box(o).min.y-support(o);
+if(gap>.001){o.userData.v=(o.userData.v||0)+20*dt;d.p[1]-=Math.min(gap,o.userData.v*dt);sync(o);dirty=true}else o.userData.v=0}
+if(dirty&&objs.every(o=>!o.userData.v)){dirty=false;save();panel()}
+camera();if(sel){giz.position.copy(sel.position);giz.scale.setScalar(Math.max(.6,C.position.distanceTo(sel.position)*.08))}
+R.render(S,C)})(0);
+</script>
+<script>
+function packed(){return objs.map(o=>{const d=o.userData.d,spawn=d.t==='player'||d.t==='robot';o.updateMatrixWorld(true);const boxes=[];
+if(!spawn)o.traverse(m=>{if(m.isMesh){const b=new THREE.Box3().setFromObject(m);boxes.push([b.min.x,b.max.x,b.min.z,b.max.z,b.min.y,b.max.y])}});
+return{t:d.t,p:d.p,json:spawn?null:o.toJSON(),boxes}})}
+{const btn=document.createElement('button');btn.textContent='💾 Карты';document.getElementById('bar').prepend(btn);
+const p=document.createElement('div');p.className='box side';p.hidden=true;p.style.cssText='left:6px;width:min(280px,80vw);z-index:3';document.body.append(p);
+const all=()=>{try{return JSON.parse(localStorage.getItem('dvor7-maps'))||{}}catch(e){return{}}};
+let note='';
+function draw(){const m=all();p.innerHTML=`<h4>Название карты</h4><input id="mname" maxlength="24" style="width:100%" value="Моя карта ${Object.keys(m).length+1}"><button data-x="save">💾 Сохранить</button><h4>${note||'Мои карты'}</h4>`;
+Object.keys(m).forEach(n=>{const r=document.createElement('div');r.className='row';r.innerHTML='<button data-x="load"></button><button data-x="rm">✕</button>';r.firstChild.textContent=n;r.dataset.n=n;p.append(r)})}
+btn.onclick=()=>{p.hidden=!p.hidden;note='';if(!p.hidden){document.getElementById('list').hidden=true;draw()}};
+p.addEventListener('click',e=>{const x=e.target.dataset.x;if(!x)return;e.stopPropagation();const m=all(),n=e.target.parentNode.dataset.n;
+if(x==='load'){remember();load(m[n].src);save();p.hidden=true;return}
+if(x==='rm'){if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Да?';return}delete m[n]}
+if(x==='save'){const name=p.querySelector('#mname').value.replace(/[<>"&]/g,'').trim();if(!name)return;m[name]={items:packed(),src:state()}}
+try{localStorage.setItem('dvor7-maps',JSON.stringify(m));note=x==='save'?'Сохранено ✓':''}catch(e){note='Не хватает памяти'}draw()})}
+</script>
+<script>if(window.parent!==window){const p=document.getElementById('play');p.hidden=false;p.onclick=()=>{save();
+const items=packed();parent.postMessage({ws:'play',items},'*')}}</script>
+<script>if(window.parent!==window){const b=document.getElementById('exit');b.hidden=false;b.onclick=()=>parent.postMessage('ws-exit','*')}</script>
+</body>
+</html>
