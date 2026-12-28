@@ -2,6 +2,7 @@ import { SettingsStore } from './SettingsStore.js';
 import { InputManager } from './InputManager.js';
 import { MenuController } from './MenuController.js';
 import { buildWeapons, buildRobot, markBoss } from './models.js';
+import { skinMap, makeWindows, makeDoors, makeSigns } from './textures.js';
 
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});
@@ -32,49 +33,17 @@ if(t!=='#'||![[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].some(([i,j]
 const h=[4,6,9,5,7][((x/3|0)*2+(z/3|0)*3)%5];
 solid.push(box(3,h,3,[0xd9a066,0xe3c48f,0xc9775a,0xd8b4a0][((x>>2)+(z>>2))%4],at(x),h/2,at(z)));
 box(3.2,.3,3.2,0x9c4a32,at(x),h+.15,at(z))}));
-function tex(draw,rx,ry){
-const c=document.createElement('canvas');c.width=c.height=128;
-const g=c.getContext('2d');g.fillStyle='#eee';g.fillRect(0,0,128,128);
-for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?'#0000001a':'#ffffff40';g.fillRect(Math.random()*128,Math.random()*128,3,3)}
-draw(g);
-const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t}
-const stone=tex(g=>{g.strokeStyle='#5a4d40';g.lineWidth=3;
-for(let r=0;r<4;r++){g.strokeRect(-2,r*32,132,32);for(let x=r%2*32;x<128;x+=64)g.strokeRect(x,r*32,0,32)}},1,2);
-const cobble=tex(g=>{g.strokeStyle='#4a453c';g.lineWidth=4;
-for(let r=0;r<6;r++)for(let k=-1;k<6;k++){g.beginPath();g.ellipse(k*25.6+(r%2)*12.8+12,r*21.3+11,11,9,0,0,7);g.stroke()}},32,32);
-const wood=tex(g=>{g.strokeStyle='#3a2410';g.lineWidth=3;
-for(let x=0;x<=128;x+=21.3)g.strokeRect(x,0,0,128);
-g.lineWidth=12;g.strokeRect(6,6,116,116);g.beginPath();g.moveTo(10,118);g.lineTo(118,10);g.stroke()},1,1);
-const tile=tex(g=>{g.strokeStyle='#4a1c10';g.lineWidth=4;
-for(let x=0;x<=128;x+=16){g.strokeRect(x,0,0,128)}for(let y=0;y<=128;y+=42)g.strokeRect(0,y,128,0)},1,1);
-S.children.forEach(m=>{
-if(!m.isMesh)return;
-const p=m.geometry.parameters;
-m.material.map=p.width===96?cobble:p.height===1.3?wood:p.height===.3?tile:stone});
-const brick=tex(g=>{g.fillStyle='#d9a58c';g.fillRect(0,0,128,128);g.strokeStyle='#f4ead8';g.lineWidth=3;
-for(let r=0;r<8;r++){g.strokeRect(-2,r*16,132,16);for(let x=r%2*16;x<128;x+=32)g.strokeRect(x,r*16,0,16)}},1,2);
-const plaster=tex(g=>{g.strokeStyle='#0005';g.lineWidth=2;
-for(let i=0;i<5;i++){let x=Math.random()*128,y=Math.random()*128;g.beginPath();g.moveTo(x,y);for(let k=0;k<5;k++)g.lineTo(x+=Math.random()*20-10,y+=8);g.stroke()}
-g.fillStyle='#0002';g.fillRect(0,108,128,20)},1,1);
-S.children.forEach(m=>{
-const p=m.isMesh&&m.geometry.parameters;
-if(p&&p.width===3&&p.height>3){const k=((cell(m.position.x)/3|0)+(cell(m.position.z)/3|0))%3;m.material.map=[stone,brick,plaster][k]}});
-function pic(draw){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');draw(g);
-return new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c),transparent:true})}
-const wins=['#2f6f6a','#7a3b2a','#3d5a80'].map((col,i)=>pic(g=>{
-g.fillStyle='#efe6d2';g.fillRect(10,4,44,56);g.fillStyle='#24384a';g.fillRect(15,9,34,46);
-g.fillStyle='#efe6d2';g.fillRect(30,9,4,46);g.fillRect(15,28,34,4);
-g.fillStyle=col;g.fillRect(0,6,11,52);g.fillRect(53,6,11,52);if(i===2)g.fillRect(15,9,34,20)}));
-const door=pic(g=>{g.fillStyle='#d8cbb0';g.fillRect(6,0,52,64);g.fillStyle='#5a371d';g.fillRect(12,6,40,58);g.fillStyle='#ffb000';g.fillRect(43,34,5,5)});
-const wg=new THREE.PlaneGeometry(1.4,1.5),dg=new THREE.PlaneGeometry(1.5,2.4);
+const wins=makeWindows(),doors=makeDoors(),signs=makeSigns();
+const wg=new THREE.PlaneGeometry(1.4,1.5),dg=new THREE.PlaneGeometry(1.5,2.4),sg=new THREE.PlaneGeometry(2.6,1.3);
 function face(geo,m,x,y,z,i,j){const q=new THREE.Mesh(geo,m);q.position.set(x+i*1.52,y,z+j*1.52);q.rotation.y=Math.atan2(i,j);S.add(q)}
 const junk=[0x22262a,0x3f6b45,0xb8b2a4,0x8a4b2d].map(mat);
 const bag=new THREE.DodecahedronGeometry(.35),can=new THREE.CylinderGeometry(.4,.4,1,10),paper=new THREE.BoxGeometry(.4,.02,.3);
 G.forEach((row,z)=>row.forEach((t,x)=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([i,j],d)=>{
 const n=(x*31+z*17+d*7)%11;
 if(t==='#'&&free(x+i,z+j)){
-const h=[4,6,9,5,7][((x/3|0)*2+(z/3|0)*3)%5],w=wins[((x>>2)+z)%3];
-if(n<2)face(dg,door,at(x),1.2,at(z),i,j);
+const h=[4,6,9,5,7][((x/3|0)*2+(z/3|0)*3)%5],w=wins[((x>>2)+z)%6];
+if(n<2)face(dg,doors[(x+z)%3],at(x),1.2,at(z),i,j);
+else if((x*5+z*11+d)%13===0)face(sg,signs[(x+z+d)%3],at(x),1.1,at(z),i,j);
 for(let y=n<2?3.8:2.3;y+.8<h;y+=2.3)if((n+y|0)%4)face(wg,w,at(x),y,at(z),i,j)}
 if(t==='.'&&G[z+j]&&G[z+j][x+i]==='#'&&n<3){
 for(let k=0;k<3+n;k++){
@@ -82,7 +51,7 @@ const type=(n+k)%3,m=new THREE.Mesh([bag,can,paper][type],junk[(x+k)%4]);
 const side=Math.random()*2.4-1.2,out=type===2?Math.random()*1.2:1.1;
 m.position.set(at(x)+i*out+j*side,[.25,.5,.02][type],at(z)+j*out+i*side);
 m.rotation.y=Math.random()*6;S.add(m)}}})));
-G.forEach((r,z)=>r.forEach((t,x)=>{if(t==='c'&&(x+z)%2){const m=box(1.4,1,1.4,0xa87438,at(x)+.5,1.8,at(z)-.4);m.material.map=wood;solid.push(m)}}));
+G.forEach((r,z)=>r.forEach((t,x)=>{if(t==='c'&&(x+z)%2){const m=box(1.4,1,1.4,0xa87438,at(x)+.5,1.8,at(z)-.4);solid.push(m)}}));
 const stoneM=mat(0xcfc6b4),water=mat(0x3fa9d0),iron=mat(0x2b3238),lamp=new THREE.MeshBasicMaterial({color:0xffe9a8});
 function cyl(r,h,m,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),m);o.position.set(x,y,z);S.add(o);return o}
 cyl(1.5,.7,stoneM,at(16),.35,at(14));cyl(1.3,.1,water,at(16),.72,at(14));cyl(.25,2,stoneM,at(16),1.4,at(14));cyl(.7,.2,stoneM,at(16),2.4,at(14));
@@ -97,6 +66,7 @@ const leaves=[];
 if(!free(x,z))return;const a=at(x)-.9,b=at(z)-.9;
 prop(stem,trunk,a,.8,b);leaves.push(prop(ball,leaf,a,2,b),prop(ball,leaf,a+.3,2.5,b+.2,.7));prop(stem,pot,a,.2,b,.0+2.2).scale.y=.25});
 S.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+skinMap(S,G,at);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 sun.castShadow=true;sun.intensity=.85;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.002;
 Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:120});sun.shadow.camera.updateProjectionMatrix();S.add(sun.target);
