@@ -1,0 +1,8 @@
+--- a/www/editor.html
++++ b/www/editor.html
+@@ -45,1 +45,2 @@
++<script src="industrial-set-1.js"></script>
+ <script>
+@@ -70,1 +71,2 @@
+ player:['Для игры','PlayerSpawn',[2,.3,2],'#2f8cff',spawn(0x2f8cff)],robot:['Для игры','RobotSpawn',[2,.3,2],'#e2382c',spawn(0xe2382c)]};
++Object.assign(T,window.IndustrialSet1Types||{});
