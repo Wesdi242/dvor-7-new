@@ -43,7 +43,7 @@ const n=(x*31+z*17+d*7)%11;
 if(t==='#'&&free(x+i,z+j)){
 const h=[4,6,9,5,7][((x/3|0)*2+(z/3|0)*3)%5],w=wins[((x>>2)+z)%6];
 if(n<2)face(dg,doors[(x+z)%3],at(x),1.2,at(z),i,j);
-else if((x*5+z*11+d)%13===0)face(sg,signs[(x+z+d)%3],at(x),1.1,at(z),i,j);
+else if((x*5+z*11+d)%13===0)face(sg,signs[(x+z+d)%signs.length],at(x),1.1,at(z),i,j);
 for(let y=n<2?3.8:2.3;y+.8<h;y+=2.3)if((n+y|0)%4)face(wg,w,at(x),y,at(z),i,j)}
 if(t==='.'&&G[z+j]&&G[z+j][x+i]==='#'&&n<3){
 for(let k=0;k<3+n;k++){
