@@ -1,5 +1,5 @@
 // Все текстуры карты «Двор». Рисуются кодом, картинки скачивать не нужно
-const R=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+export const R=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 function canvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c}
 // пятна разного размера: убирают ровный «картонный» цвет
 let GRAIN;
@@ -13,18 +13,18 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const nx=(at(x-1,y)-at(x+1,y))*k,ny=(at
 o.data[i]=(nx/l*.5+.5)*255;o.data[i+1]=(ny/l*.5+.5)*255;o.data[i+2]=(1/l*.5+.5)*255;o.data[i+3]=255}g.putImageData(o,0,0)})}
 function wrap(c){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
 // картинка 512x512, рисуем в координатах 256x256
-function tex(draw){return wrap(canvas(512,512,g=>{g.save();g.scale(2,2);draw(g);g.restore();g.globalCompositeOperation='overlay';g.globalAlpha=.75;g.drawImage(grain(),0,0)}))}
-const lam=(map,extra,bump=2.5,shine=8)=>new THREE.MeshPhongMaterial(Object.assign({map,normalMap:wrap(normalFrom(map.image,bump)),shininess:shine,specular:0x151515},extra));
-const fill=(g,c,x=0,y=0,w=256,h=256)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
-function noise(g,n=2500,w=256,h=256){for(let i=0;i<n;i++){g.fillStyle=Math.random()<.5?'#00000018':'#ffffff1c';const s=R(1,3.5);g.fillRect(R(0,w),R(0,h),s,s)}}
-function stains(g,n,c){for(let i=0;i<n;i++){const x=R(30,226),y=R(30,226),r=R(10,30),f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,c);f.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=f;g.fillRect(x-r,y-r,r*2,r*2)}}
-function crack(g,x,y,n=7,c='#00000070'){g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);for(let k=0;k<n;k++)g.lineTo(x+=R(-12,12),y+=R(4,14));g.stroke()}
-function bricks(g,colors,mortar,bw=42.67,bh=21.33){fill(g,mortar);for(let r=0;r<256/bh;r++)for(let k=-1;k<256/bw;k++){const x=k*bw+(r%2)*bw/2,y=r*bh;
+export function tex(draw){return wrap(canvas(512,512,g=>{g.save();g.scale(2,2);draw(g);g.restore();g.globalCompositeOperation='overlay';g.globalAlpha=.75;g.drawImage(grain(),0,0)}))}
+export const lam=(map,extra,bump=2.5,shine=8)=>new THREE.MeshPhongMaterial(Object.assign({map,normalMap:wrap(normalFrom(map.image,bump)),shininess:shine,specular:0x151515},extra));
+export const fill=(g,c,x=0,y=0,w=256,h=256)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+export function noise(g,n=2500,w=256,h=256){for(let i=0;i<n;i++){g.fillStyle=Math.random()<.5?'#00000018':'#ffffff1c';const s=R(1,3.5);g.fillRect(R(0,w),R(0,h),s,s)}}
+export function stains(g,n,c){for(let i=0;i<n;i++){const x=R(30,226),y=R(30,226),r=R(10,30),f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,c);f.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=f;g.fillRect(x-r,y-r,r*2,r*2)}}
+export function crack(g,x,y,n=7,c='#00000070'){g.strokeStyle=c;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);for(let k=0;k<n;k++)g.lineTo(x+=R(-12,12),y+=R(4,14));g.stroke()}
+export function bricks(g,colors,mortar,bw=42.67,bh=21.33){fill(g,mortar);for(let r=0;r<256/bh;r++)for(let k=-1;k<256/bw;k++){const x=k*bw+(r%2)*bw/2,y=r*bh;
 fill(g,pick(colors),x+1.5,y+1.5,bw-3,bh-3);fill(g,'#ffffff28',x+1.5,y+1.5,bw-3,2);fill(g,'#00000038',x+1.5,y+bh-4,bw-3,2.5)}}
 function planks(g,colors,n,vertical){const s=256/n;for(let i=0;i<n;i++){g.save();if(vertical){g.translate(256,0);g.rotate(Math.PI/2)}
 const y=i*s;fill(g,pick(colors),0,y,256,s);g.strokeStyle='#00000030';g.lineWidth=1;for(let k=0;k<6;k++){const yy=y+R(3,s-3);g.beginPath();g.moveTo(0,yy);g.bezierCurveTo(80,yy+R(-4,4),170,yy+R(-4,4),256,yy);g.stroke()}
 fill(g,'#00000070',0,y,256,2.5);fill(g,'#ffffff30',0,y+3,256,1.5);for(const x of [8,246]){fill(g,'#2b2b2b',x,y+s/2-2,4,4)}g.restore()}}
-function metal(g,color){fill(g,color);for(let x=0;x<256;x+=32){const f=g.createLinearGradient(x,0,x+32,0);f.addColorStop(0,'#00000055');f.addColorStop(.5,'#ffffff30');f.addColorStop(1,'#00000055');fill(g,f,x,0,32,256)}
+export function metal(g,color){fill(g,color);for(let x=0;x<256;x+=32){const f=g.createLinearGradient(x,0,x+32,0);f.addColorStop(0,'#00000055');f.addColorStop(.5,'#ffffff30');f.addColorStop(1,'#00000055');fill(g,f,x,0,32,256)}
 noise(g,900);stains(g,14,'rgba(120,60,20,.55)')}
 
 const wallDraw=[

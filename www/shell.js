@@ -70,18 +70,12 @@ const label = () => menu.querySelector('.go button').textContent = 'РЕЖИМ: 
 label();
 
 function drawModes() {
-  let maps = [];
-  try { maps = Object.keys(JSON.parse(localStorage.getItem('dvor7-maps')) || {}); } catch (e) {}
   const map = window.getMatch?.().map || '';
   modes.innerHTML = `<header><button data-x="back">‹</button>ВЫБЕРИТЕ РЕЖИМ</header><div class="grid">${MODES.map(m =>
     `<button class="card ${m[0] === mode ? 'on' : ''}" data-mode="${m[0]}" style="background-image:url(mode-${m[0]}.jpg),linear-gradient(160deg,#34424f,#1a2129)"><em>${icon(m[2], 46)}</em>${m[1]}<small>${m[3]}</small></button>`).join('')}</div>
     <footer><button data-x="map">КАРТА: <span></span></button><button class="ok" data-x="back">ВЫБРАТЬ РЕЖИМ</button></footer>`;
-  modes.querySelector('footer span').textContent = map || 'Двор';
-  modes.querySelector('[data-x=map]').onclick = () => {
-    const all = ['', ...maps];
-    window.setMatch({ map: all[(all.indexOf(map) + 1) % all.length] });
-    drawModes();
-  };
+  modes.querySelector('footer span').textContent = window.mapName ? window.mapName(map) : 'Двор';
+  modes.querySelector('[data-x=map]').onclick = () => window.openMapMenu?.(drawModes);
 }
 
 function act(e) {

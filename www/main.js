@@ -3,6 +3,8 @@ import { InputManager } from './InputManager.js';
 import { MenuController } from './MenuController.js';
 import { buildWeapons, buildRobot, markBoss } from './models.js';
 import { skinMap, makeWindows, makeDoors, makeSigns } from './textures.js';
+import { buildFactory } from './factory.js';
+import { mapCards, markMap } from './mapmenu.js';
 
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});
@@ -270,10 +272,12 @@ function playRound(){if(matchOver){me=them=wave=0;matchOver=false}initAudio();ra
 function pause(){if(!on)return;on=false;input.setEnabled(false);window.speechSynthesis?.cancel();ui.show('pause')}
 function resume(){on=true;ui.show('');input.setEnabled(true);input.lock()}
 function menu(){custom=null;on=false;input.setEnabled(false);ui.show('main')}
-let custom=null,base=null,walls=[],spots=[],home=null,edges=null;const mine=new THREE.Group();S.add(mine);
+let fac=null,custom=null,base=null,walls=[],spots=[],home=null,edges=null;const mine=new THREE.Group();S.add(mine);
 function useMap(){
 if(!base)base={G:G.map(r=>r.slice()),solid:solid.slice(),mesh:S.children.filter(o=>(o.isMesh||o.isPoints)&&o!==cargo&&!(o.geometry.parameters&&o.geometry.parameters.width===96))};
-mine.clear();solid.length=0;bgDone=false;edges=null;base.mesh.forEach(o=>o.visible=!custom);cargo.visible=!!opt.cargo;
+mine.clear();solid.length=0;bgDone=false;edges=null;const arena=!custom&&opt.map==='@factory';base.mesh.forEach(o=>o.visible=!custom&&!arena);cargo.visible=!!opt.cargo;
+if(arena&&!fac){fac=buildFactory();S.add(fac.group)}if(fac)fac.group.visible=arena;
+if(arena){fac.G.forEach((r,z)=>r.forEach((t,x)=>G[z][x]=t));solid.push(...fac.solid);return}
 if(!custom){base.G.forEach((r,z)=>r.forEach((t,x)=>G[z][x]=t));solid.push(...base.solid);return}
 walls=[];const loader=new THREE.ObjectLoader();
 for(const it of custom.items){if(!it.json)continue;const o=loader.parse(it.json);mine.add(o);o.updateMatrixWorld(true);
@@ -294,16 +298,16 @@ setup.style.cssText='position:fixed;inset:0;z-index:999;background:#141a20f5;col
 document.body.append(setup);
 function openSetup(){
 const sel=(k,n,list)=>`<label style="display:grid;gap:3px">${n}<select data-k="${k}" style="height:42px;border-radius:6px;background:#232b33;color:#fff;border:1px solid #fff4;font:inherit">${list.map(([v,t])=>`<option value="${v}" ${String(opt[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
-const names=Object.keys(maps()).map(n=>n.replace(/[<>"&]/g,''));
-setup.innerHTML=`<h2 style="color:#ffb000;margin:10px 0">Настройка матча</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:620px">
-${sel('map','Карта',[['','Двор (обычная)'],...names.map(n=>[n,n])])}${sel('bots','Роботов',[3,4,5,6,8,10].map(v=>[v,v]))}
+setup.innerHTML=`<h2 style="color:#ffb000;margin:10px 0">Настройка матча</h2>${mapCards(opt.map||'')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:620px">
+${sel('bots','Роботов',[3,4,5,6,8,10].map(v=>[v,v]))}
 ${sel('diff','Сложность',[[0,'Лёгкая'],[1,'Нормальная'],[2,'Сложная']])}${sel('cargo','Коробка с грузом',[[1,'Носят'],[0,'Без груза']])}
 ${sel('gun','Оружие',Object.entries(GUNS).map(([v,g])=>[v,g[3]]))}${sel('wins','Матч до побед',[1,3,5,10].map(v=>[v,v]))}
 ${sel('time','Время раунда',[[90,'1:30'],[180,'3:00'],[300,'5:00']])}</div>
 <div style="display:flex;gap:10px;margin-top:14px"><button id="mStart" style="height:48px;padding:0 34px;border:0;border-radius:8px;background:#ffb000;font:inherit">Начать матч</button><button id="mBack" style="height:48px;padding:0 20px;border:0;border-radius:8px;background:#3a444f;color:#fff;font:inherit">Назад</button></div>`;
 setup.style.display='block'}
 setup.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;opt[k]=k==='map'||k==='gun'?e.target.value:+e.target.value;try{localStorage.setItem('dvor7-match',JSON.stringify(opt))}catch(e){}});
-setup.addEventListener('click',e=>{if(e.target.id==='mBack')setup.style.display='none';
+setup.addEventListener('click',e=>{const card=e.target.closest('.mcard');if(card){window.setMatch({map:card.dataset.map});markMap(setup,card.dataset.map);return}
+if(e.target.id==='mBack')setup.style.display='none';
 if(e.target.id==='mStart'){custom=opt.map&&maps()[opt.map]||null;me=them=wave=0;matchOver=false;setup.style.display='none';playRound()}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-s="main"] [data-go="play"]')){e.stopPropagation();e.preventDefault();openSetup()}},true);
 window.gameSettings=settings;window.getMatch=()=>opt;window.setMatch=o=>{Object.assign(opt,o);try{localStorage.setItem('dvor7-match',JSON.stringify(opt))}catch(e){}};
