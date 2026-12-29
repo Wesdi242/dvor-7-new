@@ -6,6 +6,7 @@ import { skinMap, makeWindows, makeDoors, makeSigns } from './textures.js';
 import { buildFactory } from './factory.js';
 import { mapCards, markMap } from './mapmenu.js';
 import { createSky, SUN } from './sky.js';
+import { createSounds } from './sound.js';
 import { createTeams } from './teams.js';
 
 const $=id=>document.getElementById(id);
@@ -164,9 +165,11 @@ const radio=document.createElement('div');
 
 radio.id='radio';radio.style.display='none';document.body.append(radio);
 let ac=null,noiseBuf;
+const snd=createSounds(()=>ac,()=>cfg.vol*cfg.sfx,C);
+const gunName=()=>Object.keys(weapons).find(k=>weapons[k]===wp);
 function initAudio(){try{
 if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const a=noiseBuf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
-ac.resume()}catch(e){}}
+ac.resume();snd.preload()}catch(e){}}
 function env(src,dur,vol,delay){const g=ac.createGain(),t=ac.currentTime+delay;g.gain.setValueAtTime(vol*cfg.vol*cfg.sfx+.001,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);src.connect(g).connect(ac.destination);src.start(t);src.stop(t+dur)}
 function noise(freq,dur,vol,delay=0){if(!ac)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=noiseBuf;f.type='lowpass';f.frequency.value=freq;s.connect(f);env({connect:n=>f.connect(n),start:t=>s.start(t),stop:t=>s.stop(t)},dur,vol,delay)}
 function tone(a,b,dur,vol,type='square',delay=0){if(!ac)return;const o=ac.createOscillator(),t=ac.currentTime+delay;o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+dur);env(o,dur,vol,delay)}
@@ -250,7 +253,7 @@ holdTime:dt=>{time-=dt},
 setGun:n=>{[MAG,RATE,DMG]=GUNS[n];equip(n);ammo=MAG;reload=0},
 addScore:win=>{win?me++:them++},
 kill:g=>{dead.push({g,t:0});noise(600,.4,.3)},
-fire:(b,aim,d)=>{const from=new THREE.Vector3(b.g.position.x,1.2,b.g.position.z);tone(1400,200,.18,Math.min(.2,2/d),'sawtooth');
+fire:(b,aim,d)=>{const from=new THREE.Vector3(b.g.position.x,1.2,b.g.position.z);snd.shot('robot',from);
 spawn(b.friend?blueBolt:bolt,from,aim.sub(from).setLength(45),1.5,0,true);fx[fx.length-1].friend=b.friend;fx[fx.length-1].from={x:from.x,z:from.z}},
 say,where,
 hurt:n=>{hp-=n;tone(120,60,.2,.5,'triangle');$('hurt').style.opacity=.4;if(hp<=0){hp=0;gun.visible=false;return true}return false},
@@ -271,11 +274,11 @@ const a=b.g.position.clone();a.y=1.6;
 const d=C.position.clone().sub(a),len=d.length();
 ray.set(a,d.normalize());ray.far=len;
 return !ray.intersectObjects(solid).length}
-function reloadGun(){if(reload<=0&&ammo<MAG){reload=1.4;noise(2500,.05,.4,.25);noise(1200,.07,.5,.85);noise(4000,.05,.4,1.15)}}
+function reloadGun(){if(reload<=0&&ammo<MAG){reload=1.4;snd.reload(gunName())}}
 function shoot(){
 if(cool>0||reload>0)return;
 if(!ammo)return reloadGun();
-ammo--;shots++;cool=RATE;noise(3500,.14,.5);tone(180,50,.12,.35,'sawtooth');
+ammo--;shots++;cool=RATE;snd.shot(gunName());
 bots.forEach(b=>{if(b.g.position.distanceTo(C.position)<18){b.hear=Math.max(b.hear||0,1.5);b.hx=C.position.x;b.hz=C.position.z;know(b.hx,b.hz);b.fear=Math.max(b.fear||0,6)}});flash.visible=true;flash.rotation.z=Math.random()*3;kick=1;
 C.updateMatrixWorld();
 spawn(shell,gun.localToWorld(new THREE.Vector3(...wp.eject)),new THREE.Vector3(1.6,1.8,0).applyQuaternion(C.quaternion),.7,9);
@@ -422,7 +425,7 @@ pose(b);
 b.t-=dt;
 if(attack&&b.t<=0){b.burst=(b.burst||0)+1;
 if(b.burst<3)b.t=.2;else{b.burst=0;b.t=1.3+Math.random();if(!b.panic&&carrier!==b&&Math.random()<.3&&cover(b))say(b.name,'Меняю позицию!')}const from=new THREE.Vector3(p.x,1.2,p.z),lead=d/45*(.4+Math.random()*.8);
-tone(1400,200,.18,Math.min(.25,2/d),'sawtooth');spawn(bolt,from,new THREE.Vector3(C.position.x+pvx*lead+(Math.random()-.5)*d*(b.panic?.25:.08)*[2,1,.6][opt.diff],1.35,C.position.z+pvz*lead+(Math.random()-.5)*d*(b.panic?.25:.08)*[2,1,.6][opt.diff]).sub(from).setLength(45),1.5,0,true)}}
+snd.shot('robot',from);spawn(bolt,from,new THREE.Vector3(C.position.x+pvx*lead+(Math.random()-.5)*d*(b.panic?.25:.08)*[2,1,.6][opt.diff],1.35,C.position.z+pvz*lead+(Math.random()-.5)*d*(b.panic?.25:.08)*[2,1,.6][opt.diff]).sub(from).setLength(45),1.5,0,true)}}
 for(let i=0;i<bots.length;i++)for(let j=i+1;j<bots.length;j++){
 const a=bots[i].g.position,c=bots[j].g.position,x=c.x-a.x,z=c.z-a.z,q=Math.hypot(x,z);
 if(q<1.3){const k=q?(1.3-q)/2/q:0,ux=q?x*k:.1,uz=q?z*k:0;move(a,-ux,-uz,.45);move(c,ux,uz,.45)}}
