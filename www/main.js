@@ -5,6 +5,7 @@ import { buildWeapons, buildRobot, markBoss } from './models.js';
 import { skinMap, makeWindows, makeDoors, makeSigns } from './textures.js';
 import { buildFactory } from './factory.js';
 import { mapCards, markMap } from './mapmenu.js';
+import { createSky, SUN } from './sky.js';
 import { createTeams } from './teams.js';
 
 const $=id=>document.getElementById(id);
@@ -13,7 +14,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(R.domElement);
 const S=new THREE.Scene();
 S.background=new THREE.Color(0x8fb8d0);
-S.fog=new THREE.Fog(0x8fb8d0,30,100);
+
 const C=new THREE.PerspectiveCamera(75,1,.1,150);
 C.rotation.order='YXZ';
 function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
@@ -71,25 +72,20 @@ prop(stem,trunk,a,.8,b);leaves.push(prop(ball,leaf,a,2,b),prop(ball,leaf,a+.3,2.
 S.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
 skinMap(S,G,at);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-sun.castShadow=true;sun.intensity=.85;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.002;
-Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:120});sun.shadow.camera.updateProjectionMatrix();S.add(sun.target);
-S.children.find(o=>o.isHemisphereLight).intensity=.65;
+sun.castShadow=true;sun.intensity=1.05;sun.color.set(0xffe6bd);sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;
+Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:130});sun.shadow.camera.updateProjectionMatrix();S.add(sun.target);
+{const hemi=S.children.find(o=>o.isHemisphereLight);hemi.color.set(0xbcd6ff);hemi.groundColor.set(0x8a7355);hemi.intensity=.62}
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;
+const sky=createSky(S);
 function canv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)}
-S.background=canv(2,256,g=>{const f=g.createLinearGradient(0,0,0,256);f.addColorStop(0,'#3f7fc4');f.addColorStop(.6,'#a9d0e8');f.addColorStop(1,'#f2dcb8');g.fillStyle=f;g.fillRect(0,0,2,256)});
-S.fog.color.set(0xc4d6dc);
 function glow(g,x,y,r,col){const f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,col);f.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=f;g.fillRect(x-r,y-r,r*2,r*2)}
-function sprite(t,w,h){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,fog:false,depthWrite:false}));s.scale.set(w,h,1);S.add(s);return s}
-const sunS=sprite(canv(128,128,g=>{glow(g,64,64,64,'rgba(255,220,130,.9)');glow(g,64,64,26,'#fffdf0');glow(g,64,64,22,'#fffdf0')}),26,26);
-const cloudT=canv(256,128,g=>[[70,80,50],[120,60,56],[170,75,52],[200,88,36],[110,88,44]].forEach(([x,y,r])=>glow(g,x,y,r,'rgba(255,255,255,.95)')));
-const clouds=[...Array(12)].map((_,i)=>{const s=sprite(cloudT,30+i%4*8,12+i%3*4);s.position.set(Math.random()*180-90,30+i%5*4,Math.random()*180-90);return s});
 const wing=new THREE.BoxGeometry(.7,.04,.18),dark=new THREE.MeshBasicMaterial({color:0x222a33});
 const birds=[...Array(6)].map(()=>[-1,1].map(s=>prop(wing,dark,0,0,0)));
 const dg2=new THREE.BufferGeometry();dg2.setAttribute('position',new THREE.Float32BufferAttribute([...Array(600)].map((_,i)=>i%3===1?Math.random()*5:Math.random()*30-15),3));
 const dust=new THREE.Points(dg2,new THREE.PointsMaterial({color:0xfff2d0,size:.04,transparent:true,opacity:.7}));S.add(dust);
 (function live(t){requestAnimationFrame(live);t=(t||0)/1000;const p=C.position;
-sun.target.position.set(p.x,0,p.z);sun.position.set(p.x+22,34,p.z+14);
-sunS.position.set(p.x+55,48,p.z-60);
-clouds.forEach((c,i)=>{c.position.x+=.02+i%3*.008;if(c.position.x>100)c.position.x=-100});
+sky.position.copy(p);sky.material.uniforms.time.value=t;
+{const q=72/sun.shadow.mapSize.x,x=Math.round(p.x/q)*q,z=Math.round(p.z/q)*q;sun.target.position.set(x,0,z);sun.position.set(x+SUN.x*55,SUN.y*55,z+SUN.z*55)}
 birds.forEach((w,i)=>{const a=t*.25+i*.5,r=20+i*2,flap=Math.sin(t*9+i)*.5;
 w.forEach((m,k)=>{const s=k?1:-1;m.position.set(Math.cos(a)*r+Math.cos(a)*s*.32,16+i%3,Math.sin(a)*r+Math.sin(a)*s*.32);m.rotation.set(0,-a,s*flap,'YXZ')})});
 leaves.forEach((l,i)=>l.rotation.z=Math.sin(t*1.5+i)*.08);
@@ -303,7 +299,7 @@ function resume(){on=true;ui.show('');input.setEnabled(true);input.lock()}
 function menu(){custom=null;on=false;input.setEnabled(false);ui.show('main')}
 let fac=null,custom=null,base=null,walls=[],spots=[],home=null,edges=null;const mine=new THREE.Group();S.add(mine);
 function useMap(){
-if(!base)base={G:G.map(r=>r.slice()),solid:solid.slice(),mesh:S.children.filter(o=>(o.isMesh||o.isPoints)&&o!==cargo&&!(o.geometry.parameters&&o.geometry.parameters.width===96))};
+if(!base)base={G:G.map(r=>r.slice()),solid:solid.slice(),mesh:S.children.filter(o=>(o.isMesh||o.isPoints)&&o!==cargo&&o!==sky&&!(o.geometry.parameters&&o.geometry.parameters.width===96))};
 mine.clear();solid.length=0;bgDone=false;edges=null;const arena=!custom&&opt.map==='@factory';base.mesh.forEach(o=>o.visible=!custom&&!arena);cargo.visible=!!opt.cargo;
 if(arena&&!fac){fac=buildFactory();S.add(fac.group)}if(fac)fac.group.visible=arena;
 if(arena){fac.G.forEach((r,z)=>r.forEach((t,x)=>G[z][x]=t));solid.push(...fac.solid);return}
@@ -345,7 +341,7 @@ window.playMap=d=>{custom=d;me=them=wave=0;matchOver=false;playRound()};
 const ui=new MenuController(settings,{play:playRound,resume,main:menu,click:()=>{initAudio();tone(700,500,.05,.15)}});
 const input=new InputManager(rc,ui.root,settings);input.onLost=pause;
 settings.subscribe((d,key)=>{
-if(!key||key==='shadows'){sun.castShadow=d.shadows!=='off';const n=d.shadows==='high'?1024:512;sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}
+if(!key||key==='shadows'){sun.castShadow=d.shadows!=='off';const n=d.shadows==='high'?2048:1024;sun.shadow.mapSize.set(n,n);sun.shadow.map?.dispose();sun.shadow.map=null}
 if(!key||key==='textures')S.traverse(o=>{const t=o.material?.map;if(t){t.anisotropy=d.textures==='high'?4:1;t.needsUpdate=true}});
 if(!key||key==='scale'){R.setPixelRatio(Math.min(devicePixelRatio,2)*d.scale);size()}});
 ui.show('main');
