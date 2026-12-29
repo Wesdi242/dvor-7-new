@@ -255,7 +255,8 @@ setGun:n=>{[MAG,RATE,DMG]=GUNS[n];equip(n);ammo=MAG;reload=0},
 addScore:win=>{win?me++:them++},
 kill:g=>{dead.push({g,t:0});noise(600,.4,.3)},
 fire:(b,aim,d)=>{const from=new THREE.Vector3(b.g.position.x,1.2,b.g.position.z);tone(1400,200,.18,Math.min(.2,2/d),'sawtooth');
-spawn(b.friend?blueBolt:bolt,from,aim.sub(from).setLength(45),1.5,0,true);fx[fx.length-1].friend=b.friend},
+spawn(b.friend?blueBolt:bolt,from,aim.sub(from).setLength(45),1.5,0,true);fx[fx.length-1].friend=b.friend;fx[fx.length-1].from={x:from.x,z:from.z}},
+say,where,
 hurt:n=>{hp-=n;tone(120,60,.2,.5,'triangle');$('hurt').style.opacity=.4;if(hp<=0){hp=0;gun.visible=false;return true}return false},
 nextRound:()=>{if(me>=opt.wins||them>=opt.wins){matchOver=true;on=false;firing=false;input.setEnabled(false);tm.sync(false);
 ui.result(me>them,me>them?'МАТЧ ВЫИГРАН!':'Матч проигран.',`Счёт ${me}:${them}`)}else{radio.textContent='';start()}}});
