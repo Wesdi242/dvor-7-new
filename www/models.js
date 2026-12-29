@@ -139,3 +139,6 @@ B(g,.25,.09,.4,BLACK,s*.19,.045,.06,'grip')}
 
 // командир: янтарная броня, без значков над головой
 export function markBoss(b){b.g.children.forEach(m=>{if(m.userData.armor)m.material=mat(AMBER,'armor')})}
+
+// цвет команды на броне
+export function markTeam(g,color){g.children.forEach(m=>{if(m.userData.armor)m.material=mat(color,'armor')})}

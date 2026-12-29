@@ -5,6 +5,7 @@ import { buildWeapons, buildRobot, markBoss } from './models.js';
 import { skinMap, makeWindows, makeDoors, makeSigns } from './textures.js';
 import { buildFactory } from './factory.js';
 import { mapCards, markMap } from './mapmenu.js';
+import { createTeams } from './teams.js';
 
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});
@@ -116,6 +117,7 @@ ray.set(C.position,d);ray.far=len;if(!ray.intersectObjects(solid).length)marks.s
 M.clearRect(0,0,192,192);M.drawImage(bg,0,0);
 for(const [b,m] of marks){m.life-=dt;if(m.life<=0||!bots.includes(b)){marks.delete(b);continue}
 const a=m.life/8;M.fillStyle=`rgba(255,45,30,${a})`;M.beginPath();M.arc(px(m.x),px(m.z),5,0,7);M.fill();M.strokeStyle=`rgba(255,255,255,${a*.8})`;M.lineWidth=1.5;M.stroke()}
+M.fillStyle='#55b4ff';if(teamOn)for(const b of tm.mates()){M.beginPath();M.arc(px(b.g.position.x),px(b.g.position.z),4,0,7);M.fill()}
 const k=cargo.position,s=5+Math.sin(now/200);M.fillStyle='#ffc400';M.strokeStyle='#000';M.lineWidth=1.5;M.fillRect(px(k.x)-s,px(k.z)-s,s*2,s*2);M.strokeRect(px(k.x)-s,px(k.z)-s,s*2,s*2);
 M.save();M.translate(px(C.position.x),px(C.position.z));M.rotate(-yaw);
 M.fillStyle='#7ed95733';M.beginPath();M.moveTo(0,0);M.arc(0,0,34,-Math.PI/2-.6,-Math.PI/2+.6);M.fill();
@@ -130,7 +132,7 @@ let fx=[],dead=[],kick=0,pvx=0,pvz=0;
 const bolt=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,1.1),new THREE.MeshBasicMaterial({color:0xff3b1f}));
 const shell=new THREE.Mesh(new THREE.BoxGeometry(.018,.018,.045),new THREE.MeshBasicMaterial({color:0xffc84a}));
 function spawn(proto,pos,v,life,grav,hurts){const m=proto.clone();m.position.copy(pos);if(hurts)m.lookAt(pos.clone().add(v));S.add(m);fx.push({m,v,life,grav,hurts})}
-let opt={map:'',bots:5,diff:1,cargo:1,gun:'rifle',wins:5,time:180},MAG=24,RATE=.16,DMG=1,matchOver=false,gx=27,gz=28;
+let opt={team:1,map:'',bots:5,diff:1,cargo:1,gun:'rifle',wins:5,time:180},MAG=24,RATE=.16,DMG=1,matchOver=false,gx=27,gz=28;
 try{Object.assign(opt,JSON.parse(localStorage.getItem('dvor7-match')))}catch(e){}
 equip(opt.gun);
 let bots=[],hp,ammo,wave,kills,on=false,reload=0,cool=0,yaw,pitch,firing=false;
@@ -239,7 +241,33 @@ ui.put('spread',Math.round(5+kick*8+moving*6))}
 function start(){
 bots.concat(dead,fx.map(e=>({g:e.m}))).forEach(b=>S.remove(b.g));bots=[];dead=[];fx=[];kick=0;
 hp=100;[MAG,RATE,DMG]=GUNS[opt.gun]||GUNS.rifle;equip(opt.gun);ammo=MAG;kills=0;reload=0;yaw=0;pitch=0;
-useMap();C.position.set(custom?home[0]:at(16),1.6,custom?home[1]:at(29));nav();next();time=shots=hitsMade=0;gun.visible=true}
+tm.clear();useMap();C.position.set(custom?home[0]:at(16),1.6,custom?home[1]:at(29));nav();teamOn=!!opt.team;time=shots=hitsMade=0;gun.visible=true;
+if(teamOn){wave=(wave||0)+1;carrier=boss=null;cargo.visible=false;cargo.position.set(999,-50,999);marks.clear();radio.textContent='';tm.begin(wave)}else next()}
+let teamOn=false;
+const blueBolt=new THREE.Mesh(bolt.geometry,new THREE.MeshBasicMaterial({color:0x55b4ff}));
+const tm=createTeams({S,C,solid,at,cell,field,go,move,near,pose,
+bots:()=>bots,robot:(x,z)=>{robot(x,z);return bots.pop()},
+home:()=>custom?[cell(home[0]),cell(home[1])]:[16,28],
+enemySpawns:n=>custom?spots.concat(spots,spots).slice(0,n):[[4,6],[6,4],[7,6],[4,8],[7,3]],
+size:()=>opt.bots,diff:()=>opt.diff,time:()=>time,limit:()=>opt.time,score:()=>[me,them],vel:()=>[pvx,pvz],
+holdTime:dt=>{time-=dt},
+setGun:n=>{[MAG,RATE,DMG]=GUNS[n];equip(n);ammo=MAG;reload=0},
+addScore:win=>{win?me++:them++},
+kill:g=>{dead.push({g,t:0});noise(600,.4,.3)},
+fire:(b,aim,d)=>{const from=new THREE.Vector3(b.g.position.x,1.2,b.g.position.z);tone(1400,200,.18,Math.min(.2,2/d),'sawtooth');
+spawn(b.friend?blueBolt:bolt,from,aim.sub(from).setLength(45),1.5,0,true);fx[fx.length-1].friend=b.friend},
+hurt:n=>{hp-=n;tone(120,60,.2,.5,'triangle');$('hurt').style.opacity=.4;if(hp<=0){hp=0;gun.visible=false;return true}return false},
+nextRound:()=>{if(me>=opt.wins||them>=opt.wins){matchOver=true;on=false;firing=false;input.setEnabled(false);tm.sync(false);
+ui.result(me>them,me>them?'МАТЧ ВЫИГРАН!':'Матч проигран.',`Счёт ${me}:${them}`)}else{radio.textContent='';start()}}});
+function pose(b){const p=b.g.position;
+const step=Math.hypot(p.x-(b.px??p.x),p.z-(b.pz??p.z));b.px=p.x;b.pz=p.z;b.ph+=step*3.5;
+const sw=step>.001?Math.sin(b.ph):0;
+b.g.rotation.z=sw*.07;
+b.g.children.forEach(m=>{const u=m.userData,s=Math.sign(u.x),leg=u.y<.6,arm=Math.abs(u.x)>.4&&u.y<1.4;
+if(leg||arm){const h=leg?.7:1.38,a=sw*s*(leg?.7:-.45),r=h-u.y;
+m.position.y=h-r*Math.cos(a)+u.z*Math.sin(a)+(leg?Math.max(0,sw*s)*.22:0);
+m.position.z=u.z*Math.cos(a)+r*Math.sin(a);m.rotation.x=-a}
+else m.position.y=u.y+Math.abs(sw)*.09});}
 const ray=new THREE.Raycaster();
 function sees(b){
 const a=b.g.position.clone();a.y=1.6;
@@ -299,7 +327,7 @@ document.body.append(setup);
 function openSetup(){
 const sel=(k,n,list)=>`<label style="display:grid;gap:3px">${n}<select data-k="${k}" style="height:42px;border-radius:6px;background:#232b33;color:#fff;border:1px solid #fff4;font:inherit">${list.map(([v,t])=>`<option value="${v}" ${String(opt[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
 setup.innerHTML=`<h2 style="color:#ffb000;margin:10px 0">Настройка матча</h2>${mapCards(opt.map||'')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:620px">
-${sel('bots','Роботов',[3,4,5,6,8,10].map(v=>[v,v]))}
+${sel('team','Режим',[[1,'Команда на команду'],[0,'Один против роботов']])}${sel('bots','Роботов',[3,4,5,6,8,10].map(v=>[v,v]))}
 ${sel('diff','Сложность',[[0,'Лёгкая'],[1,'Нормальная'],[2,'Сложная']])}${sel('cargo','Коробка с грузом',[[1,'Носят'],[0,'Без груза']])}
 ${sel('gun','Оружие',Object.entries(GUNS).map(([v,g])=>[v,g[3]]))}${sel('wins','Матч до побед',[1,3,5,10].map(v=>[v,v]))}
 ${sel('time','Время раунда',[[90,'1:30'],[180,'3:00'],[300,'5:00']])}</div>
@@ -340,6 +368,7 @@ const h=wp.lh.userData;wp.lh.position.set(h.x,h.y-off*.4,h.z+off*.12);
 const inp=input.poll();
 if(inp.pausePressed){pause();return}
 turn(inp.lookDeltaX,inp.lookDeltaY);
+if(teamOn&&tm.frozen()){inp.moveX=inp.moveY=0;inp.fire=inp.jump=inp.reload=false}
 if(inp.reload)reloadGun();
 if(inp.jump&&jumpY===0&&!inp.crouch)jumpV=4.2;
 jumpV-=12*dt;jumpY=Math.max(0,jumpY+jumpV*dt);if(jumpY===0)jumpV=0;
@@ -351,8 +380,9 @@ move(C.position,(-sn*f+cs*sd)*v,(-cs*f-sn*sd)*v,.4);
 if(dt>0){pvx=(C.position.x-ox)/dt;pvz=(C.position.z-oz)/dt}
 C.rotation.set(pitch,yaw,0);
 if(inp.fire)shoot();
+if(teamOn)tm.camera();
 navT-=dt;if(navT<=0){navT=.3;nav()}
-think(dt);
+if(teamOn)tm.update(dt);else{think(dt);
 for(const b of bots){
 const p=b.g.position,dx=C.position.x-p.x,dz=C.position.z-p.z,d=Math.hypot(dx,dz)||1;
 const toMe=Math.atan2(dx,dz),off=a=>Math.atan2(Math.sin(a-b.g.rotation.y),Math.cos(a-b.g.rotation.y));
@@ -391,14 +421,7 @@ else if(b.mem>0&&(!see||d>12)){moving=true;b.wx=undefined;const h=go(p,intel.f||
 else if(attack){if(Math.random()<dt*.6)b.side*=-1;move(p,-dz/d*sp*.6*b.side,dx/d*sp*.6*b.side,.45)}
 b.g.rotation.y+=Math.max(-dt*4,Math.min(dt*4,off(face)));
 if(b.panic)b.g.rotation.y+=(Math.random()-.5)*dt*5;
-const step=Math.hypot(p.x-(b.px??p.x),p.z-(b.pz??p.z));b.px=p.x;b.pz=p.z;b.ph+=step*3.5;
-const sw=step>.001?Math.sin(b.ph):0;
-b.g.rotation.z=sw*.07;
-b.g.children.forEach(m=>{const u=m.userData,s=Math.sign(u.x),leg=u.y<.6,arm=Math.abs(u.x)>.4&&u.y<1.4;
-if(leg||arm){const h=leg?.7:1.38,a=sw*s*(leg?.7:-.45),r=h-u.y;
-m.position.y=h-r*Math.cos(a)+u.z*Math.sin(a)+(leg?Math.max(0,sw*s)*.22:0);
-m.position.z=u.z*Math.cos(a)+r*Math.sin(a);m.rotation.x=-a}
-else m.position.y=u.y+Math.abs(sw)*.09});
+pose(b);
 b.t-=dt;
 if(attack&&b.t<=0){b.burst=(b.burst||0)+1;
 if(b.burst<3)b.t=.2;else{b.burst=0;b.t=1.3+Math.random();if(!b.panic&&carrier!==b&&Math.random()<.3&&cover(b))say(b.name,'Меняю позицию!')}const from=new THREE.Vector3(p.x,1.2,p.z),lead=d/45*(.4+Math.random()*.8);
@@ -406,10 +429,12 @@ tone(1400,200,.18,Math.min(.25,2/d),'sawtooth');spawn(bolt,from,new THREE.Vector
 for(let i=0;i<bots.length;i++)for(let j=i+1;j<bots.length;j++){
 const a=bots[i].g.position,c=bots[j].g.position,x=c.x-a.x,z=c.z-a.z,q=Math.hypot(x,z);
 if(q<1.3){const k=q?(1.3-q)/2/q:0,ux=q?x*k:.1,uz=q?z*k:0;move(a,-ux,-uz,.45);move(c,ux,uz,.45)}}
+}
 for(const e of fx){
 e.life-=dt;e.v.y-=e.grav*dt;const q=e.m.position,n=e.hurts?Math.ceil(e.v.length()*dt/.3)||1:1;
 for(let k=0;k<n&&e.life>0;k++){q.addScaledVector(e.v,dt/n);
-if(e.hurts){if(Math.hypot(q.x-C.position.x,q.z-C.position.z)<.55){hp-=[3,5,8][opt.diff];tone(120,60,.2,.5,'triangle');$('hurt').style.opacity=.4;e.life=0}else if(hit(q.x,q.z,0))e.life=0}}
+if(e.hurts&&teamOn){if(tm.bulletHit(e,q)||hit(q.x,q.z,0))e.life=0}
+else if(e.hurts){if(Math.hypot(q.x-C.position.x,q.z-C.position.z)<.55){hp-=[3,5,8][opt.diff];tone(120,60,.2,.5,'triangle');$('hurt').style.opacity=.4;e.life=0}else if(hit(q.x,q.z,0))e.life=0}}
 if(e.life<=0)S.remove(e.m)}
 fx=fx.filter(e=>e.life>0);
 for(const d of dead){d.t+=dt;
@@ -419,11 +444,13 @@ if(d.t>2.5)S.remove(d.g)}
 dead=dead.filter(d=>d.t<=2.5);
 $('hurt').style.opacity=Math.max(0,$('hurt').style.opacity-dt);
 if(carrier){const q=carrier.g.position,r=carrier.g.rotation.y;cargo.position.set(q.x-Math.sin(r)*.42,1.15,q.z-Math.cos(r)*.42)}
-if(hp<=0){hp=0;end(false,'Тебя подбили.')}
+if(teamOn){}
+else if(hp<=0){hp=0;end(false,'Тебя подбили.')}
 else if(time>opt.time)end(!!opt.cargo,'Время вышло.')
 else if(!bots.length)end(true,'Команда роботов уничтожена, груз остановлен.')
 else if(carrier&&Math.hypot(carrier.g.position.x-at(gx),carrier.g.position.z-at(gz))<2.5)end(false,'Груз доставлен на завод.')
-hud();radar()}
+hud();radar();if(teamOn)tm.check(dt,kills)}
+tm.sync(on&&teamOn);
 R.render(S,C)}
 C.position.set(at(16),1.6,at(29));
 requestAnimationFrame(loop);

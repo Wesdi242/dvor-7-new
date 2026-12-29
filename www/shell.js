@@ -51,15 +51,16 @@ const IC = {
 };
 const icon = (n, s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:0 auto 3px">${IC[n]}</svg>`;
 const MODES = [
-  ['cargo', 'Перехват груза', 'cargo', '5 роботов несут коробку', { cargo: 1, bots: 5, gun: 'rifle' }],
-  ['clear', 'Зачистка', 'clear', 'Уничтожь 6 роботов', { cargo: 0, bots: 6, gun: 'rifle' }],
-  ['swarm', 'Толпа', 'swarm', '10 роботов против тебя', { cargo: 0, bots: 10, gun: 'rifle' }],
-  ['duel', 'Дуэль', 'duel', 'Всего 3 противника', { cargo: 0, bots: 3, gun: 'pistol' }],
-  ['pistol', 'Только пистолеты', 'pistol', 'С грузом, без автомата', { cargo: 1, bots: 5, gun: 'pistol' }],
-  ['sniper', 'Снайпер', 'sniper', '5 выстрелов в магазине', { cargo: 0, bots: 6, gun: 'sniper' }],
+  ['team', 'Команды', 'duel', 'Раунды, деньги и закупка', { team: 1, bots: 5 }],
+  ['cargo', 'Перехват груза', 'cargo', '5 роботов несут коробку', { team: 0, cargo: 1, bots: 5, gun: 'rifle' }],
+  ['clear', 'Зачистка', 'clear', 'Уничтожь 6 роботов', { team: 0, cargo: 0, bots: 6, gun: 'rifle' }],
+  ['swarm', 'Толпа', 'swarm', '10 роботов против тебя', { team: 0, cargo: 0, bots: 10, gun: 'rifle' }],
+  ['duel', 'Дуэль', 'duel', 'Всего 3 противника', { team: 0, cargo: 0, bots: 3, gun: 'pistol' }],
+  ['pistol', 'Только пистолеты', 'pistol', 'С грузом, без автомата', { team: 0, cargo: 1, bots: 5, gun: 'pistol' }],
+  ['sniper', 'Снайпер', 'sniper', '5 выстрелов в магазине', { team: 0, cargo: 0, bots: 6, gun: 'sniper' }],
 ];
-let mode = 'cargo';
-try { mode = localStorage.getItem('dvor7-mode') || mode; } catch (e) {}
+let mode = 'team';
+try { mode = localStorage.getItem('dvor7-mode2') || mode; } catch (e) {}
 const current = () => MODES.find(m => m[0] === mode) || MODES[0];
 const click = q => document.querySelector(q)?.click();
 
@@ -81,7 +82,7 @@ function drawModes() {
 function act(e) {
   const b = e.target.closest('button'); if (!b) return;
   const x = b.dataset.x;
-  if (b.dataset.mode) { mode = b.dataset.mode; try { localStorage.setItem('dvor7-mode', mode); } catch (er) {} window.setMatch(current()[4]); label(); drawModes(); }
+  if (b.dataset.mode) { mode = b.dataset.mode; try { localStorage.setItem('dvor7-mode2', mode); } catch (er) {} window.setMatch(current()[4]); label(); drawModes(); }
   if (x === 'modes') { drawModes(); modes.style.display = 'block'; }
   if (x === 'back') modes.style.display = 'none';
   if (x === 'play') { window.setMatch(current()[4]); window.quickStart(); }
